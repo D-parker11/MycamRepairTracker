@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f6f4">
+  <title>MYCAM Repair Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+  <script src="/config.js" defer></script>
+  <script src="records.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="./">
+      <span class="brand-mark"><img src="MYCAM-LOGO-Blue.png" alt="" width="2048" height="2048"></span>
+      <span>MYCAM Repair Tracker<small>Service desk</small></span>
+    </a>
+    <nav aria-label="Main"><button class="nav-current" type="button" id="show-repairs">Repair cases</button></nav>
+    <div class="mode" id="mode">Connecting…</div>
+  </aside>
+  <main>
+    <header class="page-header">
+      <div><h1>Find a repair</h1><p id="search-description">Search repair records across categories.</p></div>
+    </header>
+    <section class="records" aria-label="Find repairs">
+      <form class="filters" id="repair-search" role="search" aria-label="Repair records">
+        <label class="search"><span class="magnifier" aria-hidden="true"></span><input id="search" type="search" aria-label="Search repairs" placeholder="Maintenance ID" enterkeyhint="search" disabled></label>
+        <select id="category" aria-label="Filter by category" disabled></select>
+        <button class="search-submit" id="submit-search" type="submit" disabled>Search</button>
+      </form>
+      <p id="results" class="results" role="status"></p>
+      <div class="record-list" id="records" aria-label="Repair list"></div>
+      <div class="pagination" id="pagination" hidden>
+        <button id="previous" type="button">Previous</button><span id="page"></span><button id="next" type="button">Next</button>
+      </div>
+    </section>
+  </main>
+  <dialog id="repair-dialog" aria-labelledby="dialog-title">
+    <header class="dialog-header"><div><p id="case-id"></p><h2 id="dialog-title">Repair details</h2></div><button id="close" aria-label="Close" type="button">×</button></header>
+    <div id="fields" class="detail-items"></div>
+  </dialog>
+  <div id="toast" role="status" class="toast" hidden></div>
+</body>
+</html>
