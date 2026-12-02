@@ -13,10 +13,7 @@
   let toastTimer;
   let detailRequest = 0;
   let page = 1;
-  ui.mode.textContent = config.demo ? 'Demo data' : 'Staff access';
-
-  ui.category.add(new Option('All categories', ''));
-  for (const [, name] of tabs) ui.category.add(new Option(name, name));
+  let staffMode = false;
 
   function node(tag, content, className) {
     const element = document.createElement(tag);
@@ -32,6 +29,15 @@
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'The request failed.');
     return result;
+  }
+
+  function showSearchHint() {
+    ui.results.textContent = staffMode
+      ? 'Enter a Maintenance ID, product, serial number, or contact number.'
+      : 'Enter the full Maintenance ID to check a repair.';
+    ui.records.replaceChildren();
+    ui.records.setAttribute('aria-busy', 'false');
+    ui.pagination.hidden = true;
   }
 
   function recordCard(record) {
@@ -54,11 +60,8 @@
     listRequest = request;
     const query = ui.search.value.trim();
     const category = ui.category.value;
-    if (!query && !category) {
-      ui.results.textContent = 'Enter a Maintenance ID, product, serial number, or contact number.';
-      ui.records.replaceChildren();
-      ui.records.setAttribute('aria-busy', 'false');
-      ui.pagination.hidden = true;
+    if (!query && (!staffMode || !category)) {
+      showSearchHint();
       return;
     }
     ui.records.setAttribute('aria-busy', 'true');
@@ -105,7 +108,8 @@
   ui.search.addEventListener('input', () => {
     clearTimeout(listTimer);
     listRequest?.abort();
-    listTimer = setTimeout(resetList, 220);
+    if (staffMode) listTimer = setTimeout(resetList, 220);
+    else showSearchHint();
   });
   ui.category.addEventListener('change', resetList);
   async function turnPage(delta) {
@@ -127,9 +131,11 @@
         const section = node('section', undefined, 'detail-product');
         section.append(node('h3', item.product));
         const list = node('dl', undefined, 'detail-fields');
-        const price = node('div', undefined, 'repair-price wide');
-        price.append(node('dt', 'Repair Price'), node('dd', item.price || 'Not recorded'));
-        list.append(price);
+        if (staffMode) {
+          const price = node('div', undefined, 'repair-price wide');
+          price.append(node('dt', 'Repair Price'), node('dd', item.price || 'Not recorded'));
+          list.append(price);
+        }
         for (const [key, label] of fields) {
           if (['id', 'product', 'price'].includes(key) || !item[key]) continue;
           const value = key === 'check' ? ({TRUE: 'Checked', FALSE: 'Unchecked'}[item[key].toUpperCase()] || item[key]) : item[key];
@@ -151,5 +157,28 @@
   }
 
   ui.close.addEventListener('click', () => ui['repair-dialog'].close());
-  loadList();
+  async function initialize() {
+    try {
+      staffMode = config.demo || (await api('/access')).staff === true;
+      ui.mode.textContent = config.demo ? 'Demo data' : staffMode ? 'Staff access' : 'Public lookup';
+      ui['search-description'].textContent = staffMode
+        ? 'Search repair records across categories.'
+        : 'Check repair status and pickup details.';
+      ui.search.placeholder = staffMode ? 'ID, product, serial or phone' : 'Maintenance ID';
+      ui.category.add(new Option('All categories', ''));
+      for (const [, name] of tabs) {
+        if (staffMode || name !== 'Internal Products') ui.category.add(new Option(name, name));
+      }
+      ui.search.disabled = ui.category.disabled = ui['submit-search'].disabled = false;
+      showSearchHint();
+    } catch (error) {
+      ui.mode.textContent = 'Access';
+      ui.results.textContent = error.message;
+      const retry = node('button', 'Retry');
+      retry.type = 'button';
+      retry.addEventListener('click', initialize, {once: true});
+      ui.records.replaceChildren(retry);
+    }
+  }
+  initialize();
 })();
