@@ -1,6 +1,6 @@
 # MYCAM Repair Tracker · Search only
 
-Approved staff can search and view repair records in Telegram. Add new products and repair rows, and make updates, in Google Sheets.
+Anyone who opens the app from its Telegram bot can check public repair information using an exact Maintenance ID. Approved staff can also search full repair records. Add new products and repair rows, and make updates, in Google Sheets.
 
 ## Run the demo
 
@@ -16,15 +16,16 @@ Open http://localhost:3000. Try searching `DEMO-10000`, `SAMPLE-PLATE`, or `DJI`
 ## Connect your Google Sheet
 
 1. Enable the Google Sheets API in your Google Cloud project. Set up Google Application Default Credentials for the Node.js server and share your test spreadsheet with the server's Google service account as **Viewer**. Keep the sheet private and give staff access through Telegram using the allowlist below.
-2. Use row 2 for the headers and row 3 onward for repair rows. Recognized tab names are **General Product**, **BMD**, **DJI**, **Hollyland**, **RODE**, **Lighting**, and **Internal Products**. Include only tabs that should be visible to approved staff. Other tab names are ignored.
-3. The app reads columns A–P by header name. Each recognized tab needs at least **Maintenance ID** and **Product** in row 2. It supports **Received Date**, **Purchased Date**, **Serial Number**, **Contact Number**, **Problem**, **Solution**, **Sales Representatives**, **Received Update**, **Resoure** (displayed as Resource), **Price**, **Payment Paid to Vendor**, **Result**, **Customer Picking up date**, and **Check**.
-4. Copy `.env.example` to `.env` and fill in `SHEETS_ID`, `TELEGRAM_BOT_TOKEN`, and the allowed numeric user IDs in `TELEGRAM_STAFF_IDS`. Use `GOOGLE_APPLICATION_CREDENTIALS` if your server uses a local credential file. Keep credentials and tokens in private server settings.
+2. Use row 2 for the headers and row 3 onward for repair rows. Recognized tab names are **General Product**, **Blackmagic Design** (or **BMD**), **DJI**, **Hollyland**, **Rode** (or **RØDE**), **Lighting**, and **Internal Products**. The app matches tab names regardless of capitalization. Other tab names are ignored.
+3. The app reads columns A–Q by header name. Each recognized tab needs at least **Maintenance ID** and **Product** in row 2. It supports **Received Date**, **Purchased Date**, **Serial Number**, **Contact Number**, **Problem**, **Solution**, **Sales Representatives**, **Received Update**, **Resoure** (displayed as Resource), **Price**, **Payment Paid to Vendor**, **Result**, **Customer Picking up date**, **Check**, and **Status**.
+4. Copy `.env.example` to `.env` and fill in `SHEETS_ID` and `TELEGRAM_BOT_TOKEN`. Set `TELEGRAM_STAFF_IDS` to a comma-separated list of Telegram IDs that may access full records. Use `GOOGLE_APPLICATION_CREDENTIALS` if your server uses a local credential file. Keep credentials and tokens in private server settings.
 5. Deploy this Node app to an HTTPS host. In [BotFather](https://t.me/BotFather), create or choose your bot and use `/setmenubutton` to point it to the deployed URL.
-6. Open the app from Telegram with an approved account. Verify a known case, a phone number with leading zeroes and spaces, a case with multiple products, and a Khmer Result. Then test with an unapproved account. Use a test copy without customer data for this check.
+6. Open the app from Telegram with an approved account and check a case's full details. Then open it with a Telegram account outside the staff list. Search for the full Maintenance ID and check that the account sees the product, status, and any recorded pickup date. Use a test copy without customer data for this check.
 
 ## How records are read
 
-- Search by Maintenance ID, product, serial, or contact number. Results are paginated in groups of 20. Contact numbers, vendor payments, and other case details are only sent when an authorized staff member opens a case.
+- Staff can search by Maintenance ID, product, serial, or contact number. Results are paginated in groups of 20. Contact numbers, vendor payments, prices, and internal notes are only sent when an authorized staff member opens a case.
+- Public lookup uses the full Maintenance ID, with an optional category filter. It shows the product, a recognized status from **Status**, and a pickup date if entered in date format. Blank or custom statuses show **Contact MYCAM for an update**. **Internal Products** are staff-only. Maintenance IDs are lookup references anyone can enter, so use public-safe product names.
 - A Maintenance ID is grouped within its own tab. If cells for an ID or other details are vertically merged, the app uses the spreadsheet's merge ranges to associate those values with the relevant rows. Unmerged blank IDs stay blank and are searchable by their other fields.
 - Dates such as `31.10.2026`, serials such as `!000025`, phone formatting, and notes such as `NFU` appear as stored. Sheets should retain identifiers and leading zeroes with text values or an appropriate display format. The app displays Result and Check independently.
 - Repair details show the **Price** value from column L for each product. A blank cell appears as **Not recorded**. Enter an explicit zero or a no-charge label when appropriate. Amounts and notes display as entered in Google Sheets.

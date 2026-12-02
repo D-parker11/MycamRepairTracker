@@ -15,6 +15,9 @@ if (!demo && !botToken) {
 }
 const auth = demo ? null : new GoogleAuth({scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly']});
 const sheetUrl = 'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(sheetId);
+const tabKey = name => name.trim().toLowerCase().replaceAll('ø', 'o');
+const categories = new Map(tabs.flatMap(([tab, category]) =>
+  [[tabKey(tab), category], [tabKey(category), category]]));
 const app = express();
 app.disable('x-powered-by');
 
@@ -77,11 +80,13 @@ let expires = 0;
 async function loadSnapshot() {
   const data = await readSheets('', {fields: 'sheets(properties(title),merges)'});
   const metadata = new Map((data.sheets || []).map(sheet => [sheet.properties.title, sheet]));
-  const selected = tabs.filter(([tab]) => metadata.has(tab));
+  const selected = [...metadata.keys()]
+    .map(tab => [tab, categories.get(tabKey(tab))])
+    .filter(([, category]) => category);
   if (!selected.length) throw fail(503, 'No repair tabs were found. Check their names in the setup guide.');
   const params = new URLSearchParams({valueRenderOption: 'FORMATTED_VALUE'});
   for (const [tab] of selected) {
-    params.append('ranges', "'" + tab.replaceAll("'", "''") + "'!A2:P");
+    params.append('ranges', "'" + tab.replaceAll("'", "''") + "'!A2:Q");
   }
   const {valueRanges = []} = await readSheets('/values:batchGet', params);
   try {
