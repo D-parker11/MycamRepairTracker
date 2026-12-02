@@ -3,9 +3,8 @@
 (() => {
   const {tabs, fields, number, pageSize, makeSampleRecords, makeIndex, findPage} = RepairRecords;
   const ui = Object.fromEntries(Array.from(document.querySelectorAll('[id]'), element => [element.id, element]));
-  const telegram = window.Telegram?.WebApp;
   const config = window.repairConfig || {demo: location.protocol === 'file:'};
-  telegram?.ready();
+  window.Telegram?.WebApp?.ready?.();
 
   let localIndex;
   let listRequest;
@@ -13,7 +12,7 @@
   let toastTimer;
   let detailRequest = 0;
   let page = 1;
-  let staffMode = false;
+  let staffMode = config.demo;
 
   function node(tag, content, className) {
     const element = document.createElement(tag);
@@ -24,10 +23,12 @@
 
   async function api(path, signal) {
     const response = await fetch('/api' + path, {
-      signal, headers: {Authorization: 'tma ' + (telegram?.initData || '')}
+      signal, headers: {Authorization: 'tma ' + (window.Telegram?.WebApp?.initData || '')}
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'The request failed.');
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result) {
+      throw new Error(result?.error || 'The server returned an unexpected response (HTTP ' + response.status + ').');
+    }
     return result;
   }
 
@@ -131,7 +132,7 @@
         const section = node('section', undefined, 'detail-product');
         section.append(node('h3', item.product));
         const list = node('dl', undefined, 'detail-fields');
-        if (staffMode) {
+        if (config.demo || Object.hasOwn(item, 'price')) {
           const price = node('div', undefined, 'repair-price wide');
           price.append(node('dt', 'Repair Price'), node('dd', item.price || 'Not recorded'));
           list.append(price);
@@ -157,28 +158,30 @@
   }
 
   ui.close.addEventListener('click', () => ui['repair-dialog'].close());
-  async function initialize() {
-    try {
-      staffMode = config.demo || (await api('/access')).staff === true;
-      ui.mode.textContent = config.demo ? 'Demo data' : staffMode ? 'Staff access' : 'Public lookup';
-      ui['search-description'].textContent = staffMode
-        ? 'Search repair records across categories.'
-        : 'Check repair status and pickup details.';
-      ui.search.placeholder = staffMode ? 'ID, product, serial or phone' : 'Maintenance ID';
-      ui.category.add(new Option('All categories', ''));
-      for (const [, name] of tabs) {
-        if (staffMode || name !== 'Internal Products') ui.category.add(new Option(name, name));
-      }
-      ui.search.disabled = ui.category.disabled = ui['submit-search'].disabled = false;
-      showSearchHint();
-    } catch (error) {
-      ui.mode.textContent = 'Access';
-      ui.results.textContent = error.message;
-      const retry = node('button', 'Retry');
-      retry.type = 'button';
-      retry.addEventListener('click', initialize, {once: true});
-      ui.records.replaceChildren(retry);
+  function setSearchMode() {
+    const category = ui.category.value;
+    ui.mode.textContent = config.demo ? 'Demo data' : staffMode ? 'Staff access' : 'Public lookup';
+    ui['search-description'].textContent = staffMode
+      ? 'Search repair records across categories.'
+      : 'Check repair status and pickup details.';
+    ui.search.placeholder = staffMode ? 'ID, product, serial or phone' : 'Maintenance ID';
+    ui.category.replaceChildren(new Option('All categories', ''));
+    for (const [, name] of tabs) {
+      if (staffMode || name !== 'Internal Products') ui.category.add(new Option(name, name));
     }
+    if (category) ui.category.value = category;
+    if (!listRequest && !ui.search.value) showSearchHint();
   }
-  initialize();
+  setSearchMode();
+  ui.search.disabled = ui.category.disabled = ui['submit-search'].disabled = false;
+  if (!config.demo) {
+    // Search is available during the access check. The server authorizes every request.
+    api('/access').then(access => {
+      if (access.staff === true) {
+        staffMode = true;
+        setSearchMode();
+        if (listRequest) resetList();
+      }
+    }).catch(() => {});
+  }
 })();
